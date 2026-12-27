@@ -61,3 +61,7 @@ module "nsgs" {
   source     = "../../child_modules/network_security"
   nsgs       = var.nsgs
 }
+module "backend_Block_Storage" {
+  depends_on = [module.time_machine_rg, module.time_machine_storage_account, module.os_resources]
+  source     = "../../backend_Block_Storage"
+}

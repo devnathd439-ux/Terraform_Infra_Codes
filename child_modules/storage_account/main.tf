@@ -1,4 +1,4 @@
-resource "azurerm_storage_account" "project_time_machine_storage" {
+resource "azurerm_storage_account" "time_machine_storage_account" {
   name                     = var.time_machine_storage_account.name
   resource_group_name      = var.time_machine_storage_account.resource_group_name
   location                 = var.time_machine_storage_account.location
@@ -6,8 +6,8 @@ resource "azurerm_storage_account" "project_time_machine_storage" {
   account_replication_type = "LRS"
 }
 resource "azurerm_storage_container" "tfstate_container" {
-  depends_on           = [azurerm_storage_account.project_time_machine_storage] 
-  name                  = var.tfstate_container.name
-  storage_account_id    = azurerm_storage_account.project_time_machine_storage.id
+  depends_on           = [azurerm_storage_account.time_machine_storage_account] 
+  name                  = var.time_machine_storage_account.name
+  storage_account_id    = azurerm_storage_account.time_machine_storage_account.id
   container_access_type = "private" 
 }
