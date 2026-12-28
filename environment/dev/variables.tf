@@ -10,3 +10,4 @@ variable "nat_ip_association" {}
 variable "nic_cards" {}
 variable "os_resources" {}
 variable "nsgs" {}
+variable "Frontend_vm_nsg_association" {}

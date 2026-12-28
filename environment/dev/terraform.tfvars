@@ -329,3 +329,7 @@ nsgs = {
   location            = "centralindia"
   resource_group_name = "project_time_machine"
 }
+Frontend_vm_nsg_association = {
+  network_interface_id      = "/subscriptions/fba5493a-5846-4b69-8d3b-87c345ce1e5d/resourceGroups/project_time_machine/providers/Microsoft.Network/networkInterfaces/main_switch_linux-vm-nic"
+  network_security_group_id = "/subscriptions/fba5493a-5846-4b69-8d3b-87c345ce1e5d/resourceGroups/project_time_machine/providers/Microsoft.Network/networkSecurityGroups/time_machine_nsg"
+}
