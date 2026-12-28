@@ -60,6 +60,7 @@ module "nsgs" {
   depends_on = [module.time_machine_rg, module.time_machine_virtual_networks, module.time_machine_subnet]
   source     = "../../child_modules/network_security"
   nsgs       = var.nsgs
+  Frontend_vm_nsg_association = var.Frontend_vm_nsg_association
 }
 # module "backend_Block_Storage" {
 #   depends_on = [module.time_machine_rg, module.time_machine_storage_account, module.os_resources]
