@@ -7,7 +7,7 @@ resource "azurerm_storage_account" "time_machine_storage_account" {
 }
 resource "azurerm_storage_container" "tfstate_container" {
   depends_on           = [azurerm_storage_account.time_machine_storage_account] 
-  name                  = var.time_machine_storage_account.name
+  name                  = var.tfstate_container.name
   storage_account_id    = azurerm_storage_account.time_machine_storage_account.id
   container_access_type = "private" 
 }

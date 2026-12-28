@@ -5,8 +5,8 @@ module "time_machine_rg" {
 module "time_machine_storage_account" {
   depends_on                   = [module.time_machine_rg]
   source                       = "../../child_modules/storage_account"
-  time_machine_storage_account = var.time_machine_storage_account.timemachinestorage
-  tfstate_container            = var.time_machine_storage_account.timemachinecontainer
+  time_machine_storage_account = var.time_machine_storage_account
+  tfstate_container            = var.tfstate_container
 }
 module "time_machine_virtual_networks" {
   depends_on                    = [module.time_machine_rg]
@@ -61,7 +61,7 @@ module "nsgs" {
   source     = "../../child_modules/network_security"
   nsgs       = var.nsgs
 }
-module "backend_Block_Storage" {
-  depends_on = [module.time_machine_rg, module.time_machine_storage_account, module.os_resources]
-  source     = "../../backend_Block_Storage"
-}
+# module "backend_Block_Storage" {
+#   depends_on = [module.time_machine_rg, module.time_machine_storage_account, module.os_resources]
+#   source     = "../../backend_Block_Storage"
+# }

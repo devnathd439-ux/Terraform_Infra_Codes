@@ -3,16 +3,12 @@ time_machine_rg = {
   # project_time_ADO     = "centralindia"
 }
 time_machine_storage_account = {
-  timemachinestorage = {
-    name                = "tmstorage1"
-    resource_group_name = "project_time_machine"
-    location            = "centralindia"
-  }
-  timemachinecontainer = {
-    name                = "timemachinecontainer"
-    resource_group_name = "project_time_machine"
-    location            = "centralindia"
-  }
+  name                = "tmstorage1"
+  resource_group_name = "project_time_machine"
+  location            = "centralindia"
+}
+tfstate_container = {
+  name = "tmcontainer"
 }
 time_machine_virtual_networks = {
   vnet_1 = {
