@@ -1,0 +1,208 @@
+trigger:
+  - none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  azureServiceConnection: 'sc_time_machine'
+  terraformWorkingDirectory: '$(Build.SourcesDirectory)/environment/dev'
+  terraformVersion: '1.14.3'
+  backendResourceGroup: 'project_time_machine'
+  backendStorageAccount: 'tmdnstorage1'
+  backendContainer: 'tmdncontainer'
+  backendKey: 'envs/dev/terraform.timemachinecontainer'
+
+stages:
+  - stage: BackendBootstrap
+    displayName: 'Bootstrap Terraform Backend'
+    jobs:
+      - job: CreateBackend
+        displayName: 'Create backend resource group, storage account and container'
+        steps:
+          - task: AzureCLI@2
+            displayName: 'Create Azure backend resources'
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+
+                az group create \
+                  --name "$(backendResourceGroup)" \
+                  --location centralindia
+
+                az storage account create \
+                  --name "$(backendStorageAccount)" \
+                  --resource-group "$(backendResourceGroup)" \
+                  --location centralindia \
+                  --sku Standard_LRS \
+                  --kind StorageV2 \
+                  --allow-shared-key-access true
+
+                ACCOUNT_KEY="$(az storage account keys list \
+                  --resource-group "$(backendResourceGroup)" \
+                  --account-name "$(backendStorageAccount)" \
+                  --query '[0].value' -o tsv)"
+
+                az storage container create \
+                  --name "$(backendContainer)" \
+                  --account-name "$(backendStorageAccount)" \
+                  --account-key "$ACCOUNT_KEY"
+
+  - stage: TerraformInit
+    displayName: 'Terraform Init'
+    dependsOn: BackendBootstrap
+    jobs:
+      - job: Init
+        displayName: 'Initialize Terraform'
+        steps:
+          - script: |
+              set -euo pipefail
+              curl -fsSL "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" -o terraform.zip
+              sudo unzip -o terraform.zip -d /usr/local/bin
+              rm terraform.zip
+              terraform version
+            displayName: 'Install Terraform $(terraformVersion)'
+
+          - task: AzureCLI@2
+            displayName: 'Terraform init and import existing RG'
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              addSpnToEnvironment: true
+              inlineScript: |
+                set -euo pipefail
+
+                cd "$(terraformWorkingDirectory)"
+                cp "$(Build.SourcesDirectory)/BackendBootstrap/provider.tf" backend.tf
+
+                export ARM_USE_CLI=true
+                export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                export ARM_ACCESS_KEY="$(az storage account keys list \
+                  --resource-group "$(backendResourceGroup)" \
+                  --account-name "$(backendStorageAccount)" \
+                  --query '[0].value' -o tsv)"
+
+                terraform init -reconfigure \
+                  -backend-config="resource_group_name=$(backendResourceGroup)" \
+                  -backend-config="storage_account_name=$(backendStorageAccount)" \
+                  -backend-config="container_name=$(backendContainer)" \
+                  -backend-config="key=$(backendKey)" \
+                  -backend-config="use_azuread_auth=false"
+
+                RG_ADDRESS='module.time_machine_rg.azurerm_resource_group.time_machine_rg["project_time_machine"]'
+                RG_ID="/subscriptions/${ARM_SUBSCRIPTION_ID}/resourceGroups/$(backendResourceGroup)"
+
+                if ! terraform state show "$RG_ADDRESS" >/dev/null 2>&1; then
+                  terraform import -var-file=terraform.tfvars "$RG_ADDRESS" "$RG_ID"
+                fi
+
+  - stage: TerraformValidate
+    displayName: 'Terraform Validate'
+    dependsOn: TerraformInit
+    jobs:
+      - job: Validate
+        displayName: 'Validate and plan Terraform'
+        steps:
+          - script: |
+              set -euo pipefail
+              curl -fsSL "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" -o terraform.zip
+              sudo unzip -o terraform.zip -d /usr/local/bin
+              rm terraform.zip
+              terraform version
+            displayName: 'Install Terraform $(terraformVersion)'
+
+          - task: AzureCLI@2
+            displayName: 'Validate and create plan'
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              addSpnToEnvironment: true
+              inlineScript: |
+                set -euo pipefail
+
+                cd "$(terraformWorkingDirectory)"
+                cp "$(Build.SourcesDirectory)/BackendBootstrap/provider.tf" backend.tf
+
+                export ARM_USE_CLI=true
+                export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                export ARM_ACCESS_KEY="$(az storage account keys list \
+                  --resource-group "$(backendResourceGroup)" \
+                  --account-name "$(backendStorageAccount)" \
+                  --query '[0].value' -o tsv)"
+
+                terraform init -reconfigure \
+                  -backend-config="resource_group_name=$(backendResourceGroup)" \
+                  -backend-config="storage_account_name=$(backendStorageAccount)" \
+                  -backend-config="container_name=$(backendContainer)" \
+                  -backend-config="key=$(backendKey)" \
+                  -backend-config="use_azuread_auth=false"
+                terraform validate
+                mkdir -p "$(Build.ArtifactStagingDirectory)/terraform-plan"
+                terraform plan \
+                  -input=false \
+                  -var-file=terraform.tfvars \
+                  -out="$(Build.ArtifactStagingDirectory)/terraform-plan/tfplan"
+
+          - task: PublishPipelineArtifact@1
+            displayName: 'Publish Terraform plan'
+            inputs:
+              targetPath: '$(Build.ArtifactStagingDirectory)/terraform-plan'
+              artifact: terraform-plan
+
+  - stage: TerraformApply
+    displayName: 'Terraform Apply'
+    dependsOn: TerraformValidate
+    condition: succeeded()
+    jobs:
+      - deployment: Apply
+        displayName: 'Apply Terraform plan'
+        environment: 'Time-Machine-Dev'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - download: current
+                  artifact: terraform-plan
+
+                - script: |
+                    set -euo pipefail
+                    curl -fsSL "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" -o terraform.zip
+                    sudo unzip -o terraform.zip -d /usr/local/bin
+                    rm terraform.zip
+                    terraform version
+                  displayName: 'Install Terraform $(terraformVersion)'
+
+                - task: AzureCLI@2
+                  displayName: 'Apply Terraform plan'
+                  inputs:
+                    azureSubscription: '$(azureServiceConnection)'
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    inlineScript: |
+                      set -euo pipefail
+
+                      cd "$(terraformWorkingDirectory)"
+                      cp "$(Build.SourcesDirectory)/BackendBootstrap/provider.tf" backend.tf
+
+                      export ARM_USE_CLI=true
+                      export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                      export ARM_ACCESS_KEY="$(az storage account keys list \
+                        --resource-group "$(backendResourceGroup)" \
+                        --account-name "$(backendStorageAccount)" \
+                        --query '[0].value' -o tsv)"
+
+                      terraform init -reconfigure \
+                        -backend-config="resource_group_name=$(backendResourceGroup)" \
+                        -backend-config="storage_account_name=$(backendStorageAccount)" \
+                        -backend-config="container_name=$(backendContainer)" \
+                        -backend-config="key=$(backendKey)" \
+                        -backend-config="use_azuread_auth=false"
+                      terraform apply -input=false -auto-approve "$(Pipeline.Workspace)/terraform-plan/tfplan"
