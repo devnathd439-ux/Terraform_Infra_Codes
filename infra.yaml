@@ -7,7 +7,7 @@ pool:
 variables:
   azureServiceConnection: 'sc_time_machine'
   terraformWorkingDirectory: '$(Build.SourcesDirectory)/environment/dev'
-  terraformVersion: '1.14.3'
+  terraformVersion: '1.14.7'
   backendResourceGroup: 'project_time_machine'
   backendStorageAccount: 'tmdnstorage1'
   backendContainer: 'tmdncontainer'
@@ -206,3 +206,6 @@ stages:
                         -backend-config="key=$(backendKey)" \
                         -backend-config="use_azuread_auth=false"
                       terraform apply -input=false -auto-approve "$(Pipeline.Workspace)/terraform-plan/tfplan"
+                      echo "=== Load Balancer Public IP ==="
+                      terraform output -raw load_balancer_public_ip || true
+                      echo ""

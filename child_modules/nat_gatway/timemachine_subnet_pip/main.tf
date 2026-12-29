@@ -4,7 +4,7 @@ resource "azurerm_public_ip" "timemachine_subnet_pip" {
     mainswitch_pip = var.timemachine_subnet_pip.mainswitch
     # fluxcapacitor_pip = var.timemachine_subnet_pip.fluxcapacitor
     # timecircuit_pip   = var.timemachine_subnet_pip.timecircuit
-    bastionhost_pip    = var.timemachine_subnet_pip.bastionhost
+    bastionhost_pip = var.timemachine_subnet_pip.bastionhost
   }
   name                = each.value.name
   location            = each.value.location

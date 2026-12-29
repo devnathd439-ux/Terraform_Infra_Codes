@@ -1,5 +1,5 @@
-resource "azurerm_network_interface" "nic_cards" {
-  for_each = {
+locals {
+  active_nics = {
     # nic_1 = var.nic_cards.nic_1
     nic_2 = var.nic_cards.nic_2
     # nic_3 = var.nic_cards.nic_3
@@ -7,6 +7,10 @@ resource "azurerm_network_interface" "nic_cards" {
     # nic_5 = var.nic_cards.nic_5
     # nic_6 = var.nic_cards.nic_6
   }
+}
+
+resource "azurerm_network_interface" "nic_cards" {
+  for_each            = local.active_nics
   name                = each.value.nic_card_name
   location            = each.value.location
   resource_group_name = each.value.resource_group_name

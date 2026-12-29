@@ -2,7 +2,7 @@
 resource "azurerm_virtual_machine" "os_resources" {
   for_each = {
     # main_switch_windows-vm   = var.os_resources.main_switch_windows-vm
-    main_switch_linux-vm     = var.os_resources.main_switch_linux-vm
+    main_switch_linux-vm = var.os_resources.main_switch_linux-vm
     # flux_capacitor_linux-vm1 = var.os_resources.flux_capacitor_linux-vm1
     # flux_capacitor_linux-vm2 = var.os_resources.flux_capacitor_linux-vm2
     # time_circuit_linux-vm1   = var.os_resources.time_circuit_linux-vm1

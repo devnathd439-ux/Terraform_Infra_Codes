@@ -333,3 +333,28 @@ Frontend_vm_nsg_association = {
   network_interface_id      = "/subscriptions/fba5493a-5846-4b69-8d3b-87c345ce1e5d/resourceGroups/project_time_machine/providers/Microsoft.Network/networkInterfaces/main_switch_linux-vm-nic"
   network_security_group_id = "/subscriptions/fba5493a-5846-4b69-8d3b-87c345ce1e5d/resourceGroups/project_time_machine/providers/Microsoft.Network/networkSecurityGroups/time_machine_nsg"
 }
+load_balancer = {
+  name                           = "time_machine_lb"
+  location                       = "centralindia"
+  resource_group_name            = "project_time_machine"
+  public_ip_name                 = "time_machine_lb_pip"
+  frontend_ip_configuration_name = "lb-frontend-ip"
+  backend_pool_name              = "lb-backend-pool"
+  rules = {
+    http = {
+      protocol      = "Tcp"
+      frontend_port = 80
+      backend_port  = 80
+    }
+    https = {
+      protocol      = "Tcp"
+      frontend_port = 443
+      backend_port  = 443
+    }
+    app_8080 = {
+      protocol      = "Tcp"
+      frontend_port = 8080
+      backend_port  = 8080
+    }
+  }
+}

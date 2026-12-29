@@ -19,17 +19,17 @@ module "time_machine_subnet" {
   time_machine_subnet = var.time_machine_subnet
 }
 module "timemachine_subnet_pip" {
-  depends_on             = [module.time_machine_subnet]
+  depends_on             = [module.time_machine_rg]
   source                 = "../../child_modules/nat_gatway/timemachine_subnet_pip"
   timemachine_subnet_pip = var.timemachine_subnet_pip
 }
 module "timemachine_nat_gatway" {
-  depends_on             = [module.time_machine_subnet]
+  depends_on             = [module.time_machine_rg]
   source                 = "../../child_modules/nat_gatway/timemachine_nat_gatway"
   timemachine_nat_gatway = var.timemachine_nat_gatway
 }
 module "nat_subnet_association" {
-  depends_on             = [module.timemachine_nat_gatway]
+  depends_on             = [module.timemachine_nat_gatway, module.time_machine_subnet]
   source                 = "../../child_modules/nat_gatway/nat_subnet_association"
   nat_subnet_association = var.nat_subnet_association
 }
@@ -57,12 +57,15 @@ module "vnet_peering" {
   source     = "../../child_modules/vnet_peering"
 }
 module "nsgs" {
-  depends_on = [module.time_machine_rg, module.time_machine_virtual_networks, module.time_machine_subnet]
-  source     = "../../child_modules/network_security"
-  nsgs       = var.nsgs
+  depends_on                  = [module.time_machine_rg, module.time_machine_virtual_networks, module.time_machine_subnet, module.nic_cards]
+  source                      = "../../child_modules/network_security"
+  nsgs                        = var.nsgs
   Frontend_vm_nsg_association = var.Frontend_vm_nsg_association
 }
-# module "backend_Block_Storage" {
-#   depends_on = [module.time_machine_rg, module.time_machine_storage_account, module.os_resources]
-#   source     = "../../backend_Block_Storage"
-# }
+module "load_balancer" {
+  depends_on            = [module.time_machine_rg, module.nic_cards]
+  source                = "../../child_modules/load_balancer"
+  load_balancer         = var.load_balancer
+  network_interface_id  = module.nic_cards.nic_ids["nic_2"]
+  ip_configuration_name = module.nic_cards.nic_ip_config_names["nic_2"]
+}
